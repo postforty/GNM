@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GNM AI Companion Prototype</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a27;
+      --panel-2: #192234;
+      --border: #26324a;
+      --text: #e6ecf5;
+      --muted: #8ea0bd;
+      --accent: #4f9cff;
+      --accent-2: #5eead4;
+      --warn: #fbbf24;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: radial-gradient(circle at 20% 10%, #152238 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(19, 26, 39, 0.85);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 10px var(--accent-2);
+    }
+    h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+    }
+    .badge.ok { color: var(--accent-2); border-color: rgba(94, 234, 212, 0.35); }
+    .badge.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+
+    .card {
+      background: rgba(19, 26, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .stage {
+      position: relative;
+      height: 410px;
+      background: radial-gradient(circle at 50% 42%, #1d2c46 0%, #0d131f 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas#avatar {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .stage-overlay {
+      position: absolute;
+      left: 14px; right: 14px; bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .emotion-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(11, 15, 23, 0.72);
+      border: 1px solid rgba(79, 156, 255, 0.4);
+      font-size: 12px;
+      color: var(--accent);
+      backdrop-filter: blur(6px);
+    }
+    .hint { font-size: 11px; color: var(--muted); }
+
+    .controls {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .chip.active { background: rgba(79, 156, 255, 0.2); color: var(--text); border-color: var(--accent); }
+
+    .meters {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px 14px;
+    }
+    .meter {
+      display: grid;
+      grid-template-columns: 92px 1fr 34px;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+    .meter-label { color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+    .meter-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #0c121d;
+      overflow: hidden;
+      border: 1px solid #1f2a40;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-radius: 999px;
+    }
+    .meter-val { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .chat-log {
+      flex: 1;
+      min-height: 360px;
+      max-height: 500px;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 86%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.ai {
+      align-self: flex-start;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .msg-meta {
+      margin-top: 4px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .quick-prompts {
+      padding: 8px 14px 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chat-form {
+      display: flex;
+      gap: 8px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+    }
+    .chat-form input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d131f;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .chat-form input:focus { border-color: var(--accent); }
+    button.primary {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #07111f;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    label.toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span class="dot"></span>
+        <h1>GNM AI Companion · Head Blendshape Prototype</h1>
+      </div>
+      <div class="badges">
+        <span class="badge" id="backendBadge">모드 확인 중...</span>
+        <span class="badge" id="gnmBadge">GNM Head 대기</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="stage">
+        <canvas id="avatar"></canvas>
+        <div class="stage-overlay">
+          <span class="emotion-pill" id="emotionPill">emotion: neutral</span>
+          <span class="hint">마우스로 시선 추적 · OpenXR 12채널 실시간 구동</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div style="font-size:11px; color:var(--muted);">감정 프리셋 (GNM ExpressionSampler 대응)</div>
+        <div class="chip-row" id="emotionChips"></div>
+      </div>
+
+      <div class="meters" id="meters"></div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <span>대화 창 (LLM + Lip-sync + Web TTS)</span>
+        <div style="display:flex; gap:12px;">
+          <label class="toggle"><input type="checkbox" id="wireToggle" checked /> 와이어프레임</label>
+          <label class="toggle"><input type="checkbox" id="ttsToggle" checked /> 브라우저 TTS</label>
+        </div>
+      </div>
+
+      <div class="chat-log" id="chatLog"></div>
+
+      <div class="quick-prompts">
+        <button class="chip" type="button" data-prompt="안녕하세요! 반가워요.">안녕 인사</button>
+        <button class="chip" type="button" data-prompt="와 진짜 대박 놀라운 소식이 있어요!">놀라움 반응</button>
+        <button class="chip" type="button" data-prompt="오늘 정말 기분이 좋아서 웃음이 나요!">기쁨 표현</button>
+        <button class="chip" type="button" data-prompt="윙크 한 번 해줄래요?">윙크</button>
+        <button class="chip" type="button" data-prompt="GNM 모델로 어떻게 립싱크를 하나요?">GNM 원리</button>
+      </div>
+
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" placeholder="메시지를 입력하세요 (Enter로 전송)..." autocomplete="off" />
+        <button class="primary" id="sendBtn" type="submit">전송</button>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const BLENDSHAPE_KEYS = [
+      "jaw_drop", "lips_toward", "mouth_funnel", "mouth_stretch",
+      "lips_closed", "smile", "frown", "brow_raise",
+      "brow_furrow", "eyes_closed_l", "eyes_closed_r", "cheek_squint"
+    ];
+
+    const EMOTION_PRESETS = {
+      neutral: {},
+      happy: { smile: 0.72, cheek_squint: 0.45, brow_raise: 0.18 },
+      smile_wide: { smile: 0.95, mouth_stretch: 0.35, cheek_squint: 0.55 },
+      surprise: { brow_raise: 0.92, jaw_drop: 0.28, mouth_funnel: 0.30 },
+      disgust: { brow_furrow: 0.65, frown: 0.50, cheek_squint: 0.45 },
+      squint: { cheek_squint: 0.80, brow_furrow: 0.40, eyes_closed_l: 0.25, eyes_closed_r: 0.25 },
+      pucker: { lips_toward: 0.85, mouth_funnel: 0.60 },
+      corners_down: { frown: 0.75, brow_furrow: 0.45 },
+      wink_left: { eyes_closed_l: 0.95, smile: 0.45 },
+      wink_right: { eyes_closed_r: 0.95, smile: 0.45 }
+    };
+
+    const state = {
+      weights: Object.fromEntries(BLENDSHAPE_KEYS.map(k => [k, 0])),
+      headRot: [0, 0, 0],
+      overrideEmotion: "neutral",
+      activeEmotion: "neutral",
+      gazeX: 0,
+      gazeY: 0,
+      timeline: null,
+      timelineStartMs: 0,
+      backendOnline: false,
+      history: []
+    };
+
+    // Build emotion chips and blendshape meter UI
+    const emotionChipsEl = document.getElementById("emotionChips");
+    Object.keys(EMOTION_PRESETS).forEach(name => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip" + (name === "neutral" ? " active" : "");
+      btn.textContent = name;
+      btn.addEventListener("click", () => {
+        state.overrideEmotion = name;
+        state.activeEmotion = name;
+        document.getElementById("emotionPill").textContent = `emotion: ${name}`;
+        emotionChipsEl.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c === btn));
+      });
+      emotionChipsEl.appendChild(btn);
+    });
+
+    const meterEls = {};
+    const metersEl = document.getElementById("meters");
+    BLENDSHAPE_KEYS.forEach(key => {
+      const row = document.createElement("div");
+      row.className = "meter";
+      row.innerHTML = `<span class="meter-label">${key}</span><div class="meter-track"><div class="meter-fill"></div></div><span class="meter-val">0.00</span>`;
+      metersEl.appendChild(row);
+      meterEls[key] = { fill: row.querySelector(".meter-fill"), val: row.querySelector(".meter-val") };
+    });
+
+    // Local Hangul/English lip-sync fallback (used when opened standalone)
+    const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+    const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+    const VOWEL_MAP = {
+      "ㅏ":{jaw_drop:0.78,mouth_stretch:0.15},"ㅑ":{jaw_drop:0.74,mouth_stretch:0.28},
+      "ㅓ":{jaw_drop:0.56,mouth_funnel:0.25},"ㅕ":{jaw_drop:0.52,mouth_funnel:0.22},
+      "ㅗ":{jaw_drop:0.26,mouth_funnel:0.78,lips_toward:0.55},"ㅛ":{jaw_drop:0.28,mouth_funnel:0.7},
+      "ㅜ":{jaw_drop:0.18,mouth_funnel:0.85,lips_toward:0.82},"ㅠ":{jaw_drop:0.2,mouth_funnel:0.8},
+      "ㅡ":{jaw_drop:0.1,mouth_stretch:0.65},"ㅣ":{jaw_drop:0.16,mouth_stretch:0.8},
+      "ㅐ":{jaw_drop:0.54,mouth_stretch:0.5},"ㅔ":{jaw_drop:0.44,mouth_stretch:0.58},
+      "a":{jaw_drop:0.74,mouth_stretch:0.18},"e":{jaw_drop:0.4,mouth_stretch:0.62},
+      "i":{jaw_drop:0.18,mouth_stretch:0.76},"o":{jaw_drop:0.3,mouth_funnel:0.78},
+      "u":{jaw_drop:0.2,mouth_funnel:0.82,lips_toward:0.76}
+    };
+
+    function buildLocalTimeline(text, emotion = "neutral", intensity = 0.85, fps = 30) {
+      const events = [];
+      let t = 0;
+      for (const ch of text) {
+        if (/\s/.test(ch)) { events.push({ s: t, d: 0.06, w: {} }); t += 0.06; continue; }
+        if (/[,.!?…]/.test(ch)) { events.push({ s: t, d: 0.22, w: {} }); t += 0.22; continue; }
+        const code = ch.charCodeAt(0);
+        if (code >= 0xAC00 && code <= 0xD7A3) {
+          const off = code - 0xAC00;
+          const cho = CHO[Math.floor(off / (28 * 21))];
+          const jung = JUNG[Math.floor((off % (28 * 21)) / 28)];
+          if ("ㅁㅂㅃㅍ".includes(cho)) { events.push({ s: t, d: 0.045, w: { lips_closed: 0.9 } }); t += 0.045; }
+          events.push({ s: t, d: 0.145, w: VOWEL_MAP[jung] || { jaw_drop: 0.26 } });
+          t += 0.145;
+        } else {
+          const l = ch.toLowerCase();
+          events.push({ s: t, d: 0.085, w: VOWEL_MAP[l] || ("mbp".includes(l) ? { lips_closed: 0.85 } : { jaw_drop: 0.2 }) });
+          t += 0.085;
+        }
+      }
+      events.push({ s: t, d: 0.2, w: {} });
+      const total = t + 0.2;
+      const preset = EMOTION_PRESETS[emotion] || {};
+      const cur = Object.fromEntries(BLENDSHAPE_KEYS.map(k => [k, 0]));
+      const frames = [];
+      let idx = 0;
+      for (let i = 0; i < Math.ceil(total * fps); i++) {
+        const ct = i / fps;
+        while (idx < events.length - 1 && ct >= events[idx].s + events[idx].d) idx++;
+        const tgt = Object.fromEntries(BLENDSHAPE_KEYS.map(k => [k, 0]));
+        Object.entries(events[idx].w).forEach(([k, v]) => tgt[k] = v);
+        Object.entries(preset).forEach(([k, v]) => tgt[k] = Math.min(1, tgt[k] + v * intensity));
+        BLENDSHAPE_KEYS.forEach(k => cur[k] += 0.45 * (tgt[k] - cur[k]));
+        frames.push({
+          t: ct,
+          weights: { ...cur },
+          head_rotation: [-0.04 * Math.sin(ct * 2.4) + 0.05 * cur.jaw_drop, 0.05 * Math.sin(ct * 1.1), 0]
+        });
+      }
+      return { fps, duration: total, emotion, intensity, frames };
+    }
+
+    function localDemoChat(msg) {
+      const m = msg.toLowerCase();
+      if (/안녕|hello|hi|반가/.test(m)) return { reply: "안녕하세요! 저는 GNM Head 기반의 3D AI 대화 상대예요. 반갑습니다!", emotion: "happy", intensity: 0.85, source: "standalone-demo" };
+      if (/놀라|대박|wow|진짜/.test(m)) return { reply: "오! 정말 놀라운 소식이네요. 좀 더 자세히 들려주실래요?", emotion: "surprise", intensity: 0.9, source: "standalone-demo" };
+      if (/웃|기뻐|기분|행복|좋아/.test(m)) return { reply: "기분이 좋으시다니 저까지 덩달아 기뻐지네요!", emotion: "smile_wide", intensity: 0.9, source: "standalone-demo" };
+      if (/윙크|wink/.test(m)) return { reply: "짠! 윙크 한 번 해볼게요. 잘 보이나요?", emotion: "wink_left", intensity: 0.95, source: "standalone-demo" };
+      if (/gnm|모델|원리|립싱크/.test(m)) return { reply: "음성을 음소별 입 모양과 감정 블렌드셰이프로 바꿔서 GNM Head 표정을 실시간으로 구동하고 있어요.", emotion: "happy", intensity: 0.65, source: "standalone-demo" };
+      return { reply: `"${msg}"라고 말씀하셨군요! 백엔드(server.py)와 GEMINI_API_KEY를 연결하면 실제 LLM과 대화할 수 있어요.`, emotion: "neutral", intensity: 0.5, source: "standalone-demo" };
+    }
+
+    function appendMessage(role, text, meta) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      if (meta) {
+        const m = document.createElement("div");
+        m.className = "msg-meta";
+        m.textContent = meta;
+        div.appendChild(m);
+      }
+      const log = document.getElementById("chatLog");
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function speakText(text) {
+      if (!document.getElementById("ttsToggle").checked || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = /[가-힣]/.test(text) ? "ko-KR" : "en-US";
+        utt.rate = 1.02;
+        window.speechSynthesis.speak(utt);
+      } catch (_) {}
+    }
+
+    async function checkHealth() {
+      const badge = document.getElementById("backendBadge");
+      const gnmBadge = document.getElementById("gnmBadge");
+      if (location.protocol === "file:" || location.protocol === "data:") {
+        badge.textContent = "Standalone Demo 모드";
+        badge.classList.add("warn");
+        gnmBadge.textContent = "GNM Head: 시뮬레이션";
+        return;
+      }
+      try {
+        const res = await fetch("/api/health");
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        state.backendOnline = true;
+        badge.textContent = data.llm_mode === "gemini" ? `LLM: ${data.gemini_model}` : "Backend Demo 모드";
+        badge.classList.add(data.llm_mode === "gemini" ? "ok" : "warn");
+        gnmBadge.textContent = data.gnm?.models_loaded ? "GNM Head: 로드됨" : (data.gnm?.gnm_installed ? "GNM Head: 설치됨 (미로드)" : "GNM Head: 시뮬레이션");
+      } catch (_) {
+        badge.textContent = "Standalone Demo 모드";
+        badge.classList.add("warn");
+        gnmBadge.textContent = "GNM Head: 시뮬레이션";
+      }
+    }
+
+    async function sendChat(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      appendMessage("user", trimmed);
+      state.history.push({ role: "user", text: trimmed });
+
+      const sendBtn = document.getElementById("sendBtn");
+      sendBtn.disabled = true;
+
+      let resData;
+      try {
+        if (state.backendOnline) {
+          const r = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: trimmed, history: state.history })
+          });
+          if (!r.ok) throw new Error("API error");
+          resData = await r.json();
+        } else {
+          const demo = localDemoChat(trimmed);
+          resData = { ...demo, timeline: buildLocalTimeline(demo.reply, demo.emotion, demo.intensity, 30) };
+        }
+      } catch (_) {
+        const demo = localDemoChat(trimmed);
+        resData = { ...demo, timeline: buildLocalTimeline(demo.reply, demo.emotion, demo.intensity, 30) };
+      } finally {
+        sendBtn.disabled = false;
+      }
+
+      state.history.push({ role: "model", text: resData.reply });
+      state.activeEmotion = resData.emotion || "neutral";
+      state.overrideEmotion = state.activeEmotion;
+      document.getElementById("emotionPill").textContent = `emotion: ${state.activeEmotion} (${(resData.intensity ?? 0.7).toFixed(2)})`;
+      emotionChipsEl.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.textContent === state.activeEmotion));
+
+      appendMessage("ai", resData.reply, `source: ${resData.source || "demo"} · emotion: ${state.activeEmotion} · ${resData.timeline.frames.length} frames`);
+      state.timeline = resData.timeline;
+      state.timelineStartMs = performance.now();
+      speakText(resData.reply);
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const val = input.value;
+      input.value = "";
+      sendChat(val);
+    });
+
+    document.querySelectorAll("[data-prompt]").forEach(btn => {
+      btn.addEventListener("click", () => sendChat(btn.dataset.prompt));
+    });
+
+    // Procedural 3D GNM-style Head renderer
+    const canvas = document.getElementById("avatar");
+    const ctx = canvas.getContext("2d");
+
+    canvas.addEventListener("pointermove", e => {
+      const rect = canvas.getBoundingClientRect();
+      state.gazeX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      state.gazeY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, rect.width * dpr);
+      canvas.height = Math.max(1, rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function project(x, y, z, pitch, yaw, w, h) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+      const fov = 460;
+      const dist = 420;
+      const scale = fov / (dist + z2);
+      return [w * 0.5 + x1 * scale, h * 0.49 + y2 * scale, scale, z2];
+    }
+
+    function render(now) {
+      const w = canvas.getBoundingClientRect().width;
+      const h = canvas.getBoundingClientRect().height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Update weights from timeline or idle emotion
+      if (state.timeline) {
+        const elapsed = (now - state.timelineStartMs) / 1000;
+        const idx = Math.floor(elapsed * state.timeline.fps);
+        if (idx < state.timeline.frames.length) {
+          const f = state.timeline.frames[idx];
+          BLENDSHAPE_KEYS.forEach(k => state.weights[k] = f.weights[k] ?? 0);
+          state.headRot = f.head_rotation || [0, 0, 0];
+        } else {
+          state.timeline = null;
+        }
+      } else {
+        const preset = EMOTION_PRESETS[state.overrideEmotion] || {};
+        const blinkPhase = (now / 1000) % 4.1;
+        const blink = (blinkPhase > 3.88 && blinkPhase < 4.05) ? Math.sin(((blinkPhase - 3.88) / 0.17) * Math.PI) : 0;
+        BLENDSHAPE_KEYS.forEach(k => {
+          let tgt = preset[k] || 0;
+          if (k === "eyes_closed_l" || k === "eyes_closed_r") tgt = Math.max(tgt, blink);
+          state.weights[k] += 0.12 * (tgt - state.weights[k]);
+        });
+        state.headRot[0] += 0.08 * (Math.sin(now / 1500) * 0.03 - state.headRot[0]);
+        state.headRot[1] += 0.08 * (Math.sin(now / 2300) * 0.05 - state.headRot[1]);
+      }
+
+      const wt = state.weights;
+      const pitch = state.headRot[0] + state.gazeY * 0.12;
+      const yaw = state.headRot[1] + state.gazeX * 0.18;
+      const showWire = document.getElementById("wireToggle").checked;
+
+      // Update blendshape meters
+      BLENDSHAPE_KEYS.forEach(k => {
+        const v = Math.max(0, Math.min(1, wt[k] || 0));
+        meterEls[k].fill.style.width = `${(v * 100).toFixed(1)}%`;
+        meterEls[k].val.textContent = v.toFixed(2);
+      });
+
+      // Soft studio halo
+      const halo = ctx.createRadialGradient(w * 0.5, h * 0.48, 25, w * 0.5, h * 0.48, 175);
+      halo.addColorStop(0, "rgba(79, 156, 255, 0.16)");
+      halo.addColorStop(1, "rgba(79, 156, 255, 0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, w, h);
+
+      // Draw 3D head mesh (parametric ellipsoid with articulated jaw drop)
+      const jawDrop = wt.jaw_drop * 22;
+      const rings = 14, segs = 24;
+      const grid = [];
+      for (let r = 0; r <= rings; r++) {
+        const phi = (r / rings) * Math.PI - Math.PI * 0.5; // -90..+90
+        const row = [];
+        for (let s = 0; s <= segs; s++) {
+          const theta = (s / segs) * Math.PI * 2;
+          let rx = 86, ry = 108, rz = 92;
+          if (phi > 0.15) {
+            const taper = 1 - Math.pow((phi - 0.15) / (Math.PI * 0.35), 1.4) * 0.34;
+            rx *= taper;
+            rz *= 0.96;
+          }
+          let x = Math.cos(phi) * Math.sin(theta) * rx;
+          let y = Math.sin(phi) * ry;
+          let z = Math.cos(phi) * Math.cos(theta) * rz;
+          // Chin/jaw deformation
+          if (y > 28 && z > 0) {
+            const jFactor = Math.min(1, (y - 28) / 70) * Math.min(1, z / 65);
+            y += jawDrop * jFactor;
+          }
+          // Cheek puff / smile lift
+          if (y > -10 && y < 40 && Math.abs(x) > 25 && z > 15) {
+            y -= wt.smile * 7 + wt.cheek_squint * 6;
+            z += wt.cheek_squint * 4;
+          }
+          row.push(project(x, y, z, pitch, yaw, w, h));
+        }
+        grid.push(row);
+      }
+
+      // Shaded silhouette fill
+      ctx.save();
+      const headCenter = project(0, 0, 0, pitch, yaw, w, h);
+      const grad = ctx.createRadialGradient(headCenter[0] - 26, headCenter[1] - 32, 12, headCenter[0], headCenter[1], 130);
+      grad.addColorStop(0, "#2f4368");
+      grad.addColorStop(0.65, "#1b2840");
+      grad.addColorStop(1, "#0f1726");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(headCenter[0], headCenter[1] + jawDrop * 0.18, 92, 114 + jawDrop * 0.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Wireframe topology lines
+      if (showWire) {
+        ctx.strokeStyle = "rgba(94, 234, 212, 0.22)";
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        for (let r = 1; r < rings; r++) {
+          for (let s = 0; s < segs; s++) {
+            const p0 = grid[r][s], p1 = grid[r][s + 1];
+            if (p0[3] > -20 && p1[3] > -20) {
+              ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+            }
+          }
+        }
+        for (let s = 0; s < segs; s += 2) {
+          for (let r = 0; r < rings; r++) {
+            const p0 = grid[r][s], p1 = grid[r + 1][s];
+            if (p0[3] > -20 && p1[3] > -20) {
+              ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+            }
+          }
+        }
+        ctx.stroke();
+      }
+
+      // Eyebrows
+      const browLift = wt.brow_raise * 13 - wt.brow_furrow * 8;
+      [-1, 1].forEach(side => {
+        const b1 = project(side * 16, -34 - browLift + wt.brow_furrow * 4, 82, pitch, yaw, w, h);
+        const b2 = project(side * 34, -40 - browLift, 78, pitch, yaw, w, h);
+        const b3 = project(side * 50, -33 - browLift * 0.6, 68, pitch, yaw, w, h);
+        ctx.strokeStyle = "#94b8ff";
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(b1[0], b1[1]);
+        ctx.quadraticCurveTo(b2[0], b2[1], b3[0], b3[1]);
+        ctx.stroke();
+      });
+
+      // Eyes
+      [[-1, wt.eyes_closed_l], [1, wt.eyes_closed_r]].forEach(([side, closed]) => {
+        const ec = project(side * 32, -13, 81, pitch, yaw, w, h);
+        const openH = Math.max(1.5, 11.5 * (1 - closed));
+        const eyeW = 16;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(ec[0], ec[1], eyeW, openH, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#e6eefc";
+        ctx.fill();
+        ctx.clip();
+        if (closed < 0.85) {
+          const px = ec[0] + state.gazeX * 5.2;
+          const py = ec[1] + state.gazeY * 3.5;
+          ctx.fillStyle = "#1e3a5f";
+          ctx.beginPath(); ctx.arc(px, py, 7.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#080e1a";
+          ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(px - 2, py - 2, 1.7, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(ec[0], ec[1], eyeW, openH, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Nose bridge hint
+      const nTop = project(0, -10, 89, pitch, yaw, w, h);
+      const nTip = project(0, 18, 99, pitch, yaw, w, h);
+      ctx.strokeStyle = "rgba(148, 184, 255, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(nTop[0], nTop[1]);
+      ctx.lineTo(nTip[0], nTip[1]);
+      ctx.stroke();
+
+      // Articulated Mouth (jaw_drop, funnel, stretch, lips_closed, smile, frown)
+      const mouthW = 28 + wt.mouth_stretch * 14 + wt.smile * 9 - wt.mouth_funnel * 14 - wt.lips_toward * 10;
+      const mouthH = Math.max(1.5, (wt.jaw_drop * 26 + wt.mouth_funnel * 10) * (1 - wt.lips_closed * 0.9));
+      const cornerY = -(wt.smile * 11) + wt.frown * 10;
+      const mY = 48 + wt.jaw_drop * 5;
+      const mL = project(-mouthW, mY + cornerY, 79 + wt.lips_toward * 8, pitch, yaw, w, h);
+      const mR = project(mouthW, mY + cornerY, 79 + wt.lips_toward * 8, pitch, yaw, w, h);
+      const mTop = project(0, mY - mouthH * 0.42, 85 + wt.lips_toward * 10, pitch, yaw, w, h);
+      const mBot = project(0, mY + mouthH * 0.78, 84 + wt.lips_toward * 9, pitch, yaw, w, h);
+
+      // Mouth cavity
+      ctx.fillStyle = "#0f0b14";
+      ctx.beginPath();
+      ctx.moveTo(mL[0], mL[1]);
+      ctx.quadraticCurveTo(mTop[0], mTop[1], mR[0], mR[1]);
+      ctx.quadraticCurveTo(mBot[0], mBot[1], mL[0], mL[1]);
+      ctx.fill();
+
+      // Subtle teeth & tongue when jaw opens
+      if (mouthH > 8) {
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = "#e5ebf5";
+        ctx.fillRect(mL[0] + 6, mTop[1] - 2, mR[0] - mL[0] - 12, Math.min(8, mouthH * 0.36));
+        ctx.fillStyle = "#d96b7e";
+        ctx.beginPath();
+        ctx.ellipse((mL[0] + mR[0]) * 0.5, mBot[1], Math.max(8, mouthW * 0.45), mouthH * 0.35, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Lips outline
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 2.8 + wt.lips_toward * 1.4;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(mL[0], mL[1]);
+      ctx.quadraticCurveTo(mTop[0], mTop[1], mR[0], mR[1]);
+      ctx.quadraticCurveTo(mBot[0], mBot[1], mL[0], mL[1]);
+      ctx.stroke();
+
+      requestAnimationFrame(render);
+    }
+
+    appendMessage("ai", "안녕하세요! 메시지를 보내면 감정 태그와 음소 기반 립싱크 타임라인을 생성해 아바타 표정을 구동합니다.", "system");
+    checkHealth();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
